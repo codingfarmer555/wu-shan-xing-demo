@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#142522">
+  <title>雾山行 · 身法试场</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="motion.js"></script>
+  <script defer src="camera.js"></script>
+  <script defer src="scene.js"></script>
+  <script defer src="map.js"></script>
+  <script defer src="vendor/three.js"></script>
+  <script defer src="jade-world.js"></script>
+  <script defer src="ink-world.js"></script>
+  <script defer src="jade-hero.js"></script>
+  <script defer src="jade-scene.js"></script>
+  <script defer src="main.js"></script>
+</head>
+<body>
+  <main id="trial" data-realm="real" data-speed="calm" data-look="free">
+    <canvas id="landscape" aria-label="青绿行卷场景。点击后转动鼠标控制视角，也可用方向键。"></canvas>
+    <div class="shade" aria-hidden="true"></div>
+
+    <header class="masthead">
+      <div class="brand">
+        <div class="brand-seal" aria-hidden="true">雾</div>
+        <div>
+          <h1>雾山行</h1>
+          <p>青绿行卷 · 身法试场</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="look-button" class="small-button" type="button" aria-pressed="false">跟随鼠标</button>
+        <button id="open-appearance" class="small-button" type="button" aria-haspopup="dialog">人物</button>
+        <button id="open-help" class="small-button" type="button">操作与设置</button>
+        <button id="reset-button" class="small-button" type="button" title="回到试场起点，保留境界">回到起点</button>
+      </div>
+    </header>
+
+    <section class="location" aria-label="场景状态">
+      <p class="realm"><span class="realm-dot"></span><span id="realm-name">现世</span></p>
+      <h2 id="location-name">问津亭</h2>
+      <p id="location-hint">沿山道向前，或切换境界试法。</p>
+      <p id="graphics-mode" class="graphics-mode" hidden>基础画面 · 三维场景未加载</p>
+    </section>
+
+    <aside class="ranks panel" aria-label="选择测试境界">
+      <div class="ranks-heading">
+        <h2>境界</h2>
+        <span id="rank-boost" title="当前境界的位移速度倍率">×1.00</span>
+      </div>
+      <div id="rank-list" class="rank-list" role="group" aria-label="测试境界"></div>
+    </aside>
+
+    <p id="notice" class="notice" role="status" aria-live="polite" hidden></p>
+
+    <section class="telemetry panel" aria-label="速度与地图刻度">
+      <div class="telemetry-top">
+        <div>
+          <div class="readout"><strong id="speed">0</strong><span>米／秒</span></div>
+          <p id="motion-name">站立</p>
+        </div>
+        <dl class="figures">
+          <div><dt>连续位移</dt><dd id="distance">0 米</dd></div>
+          <div><dt>峰速</dt><dd id="peak-speed">0 米／秒</dd></div>
+          <div><dt>离地</dt><dd id="height">0 米</dd></div>
+          <div><dt>传送</dt><dd id="transfer">0 米</dd></div>
+        </dl>
+      </div>
+      <div class="map-panel">
+        <div class="route" aria-hidden="true">
+          <div id="route-markers" class="route-markers">
+            <div id="route-boundary" class="route-boundary"></div>
+            <div id="route-guide" class="route-guide"></div>
+            <div id="route-facing" class="route-position route-facing" title="视线方向" hidden></div>
+            <div id="route-position" class="route-position" title="所在位置与航向"></div>
+          </div>
+          <span class="north-arrow">北</span>
+        </div>
+        <div class="map-information">
+          <div class="map-heading">
+            <span id="map-scale">附近</span>
+            <button id="map-toggle" class="map-toggle" type="button" aria-label="切换山域全图" aria-pressed="false">全图</button>
+          </div>
+          <p id="map-extent" class="map-extent">半径 600 米</p>
+          <div class="route-caption"><span id="route-x">东向 0 米</span><span id="route-z">北向 0 米</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="commands panel" aria-label="可用身法">
+      <div class="commands-heading">
+        <h2>身法</h2>
+        <p><span>WASD 移动</span><span id="look-hint">点击场景后移动鼠标</span></p>
+      </div>
+      <div id="action-list" class="action-list" role="group" aria-label="施展身法"></div>
+      <div id="flight-controls" class="flight-controls" role="group" aria-label="飞行巡航速度">
+        <label class="throttle" data-mode="sword" for="sword-speed">
+          <span>御剑 <output id="sword-speed-value" for="sword-speed">32 米／秒</output></span>
+          <input id="sword-speed" type="range" aria-label="御剑巡航速度，米每秒">
+        </label>
+        <label class="throttle" data-mode="flight" for="flight-speed">
+          <span>飞遁 <output id="flight-speed-value" for="flight-speed">110 米／秒</output></span>
+          <input id="flight-speed" type="range" aria-label="飞遁巡航速度，米每秒">
+        </label>
+      </div>
+      <p id="movement-hint" class="movement-hint"></p>
+      <progress id="technique-progress" class="technique-progress" aria-label="当前遁术剩余时间" hidden></progress>
+    </section>
+
+    <div class="touch-controls" aria-label="触屏移动">
+      <button type="button" data-axis="a" aria-label="向左移动">左</button>
+      <button type="button" data-axis="w" aria-label="向前移动">进</button>
+      <button type="button" data-axis="s" aria-label="向后移动">退</button>
+      <button type="button" data-axis="d" aria-label="向右移动">右</button>
+      <button type="button" data-axis="lift-up" aria-label="升高">升</button>
+      <button id="touch-run-descend" type="button" data-axis="e" aria-label="按住奔跑">跑</button>
+    </div>
+
+    <dialog id="appearance" aria-labelledby="appearance-heading">
+      <div class="help-head">
+        <h2 id="appearance-heading">人物</h2>
+        <form method="dialog"><button type="submit" class="small-button">返回试场</button></form>
+      </div>
+      <div class="appearance-layout">
+        <div class="portrait-stage">
+          <canvas id="hero-portrait" aria-label="三维人物预览"></canvas>
+          <p id="portrait-unavailable" hidden>三维预览需要 WebGL 2。</p>
+          <label id="portrait-angle-label" class="portrait-angle" for="portrait-angle">环览
+            <input id="portrait-angle" type="range" min="0" max="360" step="1" value="24" aria-label="人物环览角度">
+          </label>
+        </div>
+        <div class="appearance-options">
+          <fieldset>
+            <legend>主角性别</legend>
+            <label><input name="gender" type="radio" value="0" checked> <span>男</span></label>
+            <label><input name="gender" type="radio" value="1"> <span>女</span></label>
+          </fieldset>
+          <fieldset>
+            <legend>行装</legend>
+            <label><input name="outfit" type="radio" value="0" checked> <span>青绿行卷</span></label>
+            <label><input name="outfit" type="radio" value="1"> <span>山门纪实</span></label>
+          </fieldset>
+          <a href="concepts/a2-protagonists.png" target="_blank" rel="noopener">查看男女主角原画</a>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="help" aria-labelledby="help-heading">
+      <div class="help-head">
+        <h2 id="help-heading">操作与设置</h2>
+        <form method="dialog"><button type="submit" class="small-button">关闭</button></form>
+      </div>
+      <label class="sensitivity-setting" for="mouse-sensitivity">
+        <span>鼠标灵敏度 <output id="mouse-sensitivity-value" for="mouse-sensitivity">70%</output></span>
+        <input id="mouse-sensitivity" type="range" min="20" max="180" step="5" value="70" aria-valuetext="70%">
+      </label>
+      <dl class="guide-list">
+        <div><dt>走与看</dt><dd><kbd>WASD</kbd> 移动，点按 <kbd>Shift</kbd> 闪避，按住 <kbd>Shift</kbd> 或 <kbd>E</kbd> 奔跑，<kbd>空格</kbd> 跳跃。按住 <kbd>Alt</kbd> 可环顾并保持航向，松开回正。<kbd>Esc</kbd> 释放鼠标。</dd></div>
+        <div><dt>剑与飞遁</dt><dd><kbd>F</kbd> 御剑，<kbd>G</kbd> 飞遁。按住 <kbd>W</kbd> 用鼠标领航，抬头或低头到极限可直上直下。悬停时，用 <kbd>空格</kbd> 直升、<kbd>E</kbd> 直降。滑杆或 <kbd>[</kbd> <kbd>]</kbd> 调速，<kbd>Shift</kbd> 提速。</dd></div>
+        <div><dt>瞬移与传送</dt><dd><kbd>Q</kbd> 朝面向方向短距瞬移。<kbd>P</kbd> 在接近地面的阵眼之间传送。脚程和传送距离独立计数。</dd></div>
+        <div><dt>专门遁术</dt><dd><kbd>Z</kbd> 土遁，<kbd>X</kbd> 雷遁，<kbd>C</kbd> 赤脉遁，<kbd>V</kbd> 一线遁。空中遁术自动循鼠标方向移动，瞄准正上或正下时垂直遁行。<kbd>空格</kbd> 和 <kbd>E</kbd> 可接管升降。<kbd>Shift</kbd> 提速，<kbd>S</kbd> 减速，再按施术键收术。</dd></div>
+        <div><dt>虚空</dt><dd><kbd>T</kbd> 进入或离开虚空。观察对应坐标上的现世，在虚空里移动，再选择位置返回。<kbd>空格</kbd> 上升，<kbd>E</kbd> 下降。</dd></div>
+        <div><dt>试场设置</dt><dd><kbd>1</kbd>–<kbd>7</kbd> 切换境界，<kbd>R</kbd> 回到起点。可直接点击身法按钮施术。试场灵力无限，施术无冷却。</dd></div>
+      </dl>
+      <label class="motion-setting"><input type="checkbox" id="reduce-motion"> 减少高速镜头效果</label>
+      <label class="graphics-setting" for="graphics-quality">
+        <span>画面分辨率</span>
+        <select id="graphics-quality">
+          <option value="0">自动</option>
+          <option value="1">清晰优先</option>
+          <option value="2">低消耗</option>
+        </select>
+      </label>
+      <label class="motion-setting"><input type="checkbox" id="follow-without-lock"> 免锁定鼠标跟随</label>
+    </dialog>
+    <noscript><p class="notice">开启 JavaScript 后即可运行试场。</p></noscript>
+  </main>
+</body>
+</html>
